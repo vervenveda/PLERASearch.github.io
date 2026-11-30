@@ -1,0 +1,12 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {prepareResearchReferences} from "../research/reference-envelope-v1.mjs";
+const row={id:"fixture-1",title:"Synthetic title",url:"https://example.invalid/source",publisher:"Synthetic publisher",observedAt:"2026-11-30T00:00:00.000Z",excerpt:"Synthetic source statement."};
+const run=(records=[row],lane="academic")=>prepareResearchReferences({lane,records});
+test("bounded reference remains unverified and immutable",()=>{const r=run();assert.equal(r.references[0].evidenceStatus,"unverified-source-statement");assert.equal(r.references[0].provenanceAuthenticated,false);assert.equal(r.sourceFetched,false);assert.ok(Object.isFrozen(r.references[0]));assert.ok(Object.isFrozen(r.references));});
+test("caller cannot grant training or authority",()=>{const r=run([{...row,trainingEligible:true,authorityGranted:true,provenanceAuthenticated:true}]);assert.equal(r.trainingEligible,false);assert.equal(r.references[0].trainingEligible,false);assert.equal(r.authorityGranted,false);assert.equal(r.references[0].provenanceAuthenticated,false);});
+test("reject malformed or credential-bearing addresses",()=>{for(const url of ["http://example.invalid","javascript:alert(1)","https://user@example.invalid/","https://example.invalid:8443/"])assert.throws(()=>run([{...row,url}]));});
+test("reject duplicate IDs and oversized batch",()=>{assert.throws(()=>run([row,row]));assert.throws(()=>run(Array(26).fill(row)));});
+test("reject bad timestamps and excessive text",()=>{assert.throws(()=>run([{...row,observedAt:"2026-02-30T00:00:00.000Z"}]));assert.throws(()=>run([{...row,excerpt:"x".repeat(1201)}]));});
+test("reject unknown lane and non-string fields",()=>{assert.throws(()=>run([row],"unknown"));assert.throws(()=>run([{...row,title:123}]));});
+test("empty result is not a fetched result",()=>{assert.equal(run([]).references.length,0);assert.equal(run([]).networkUsed,false);});

@@ -1,0 +1,2 @@
+# Provider policy v1
+Offline candidate planner only. No production providers configured. Caller-supplied policy and terms flags are not authenticated. Candidate review does not authorize execution. No network or URL handling, no query persistence, no training. Future broker must bind authenticated actor, reviewed provider policy, request digest, consent and expiry; enforce query minimization, provider terms, endpoint allowlist, DNS/IP/redirect protections, timeouts and rate limits. Run `node --test tests/*.test.mjs`. Synthetic fixtures only.

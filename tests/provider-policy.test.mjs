@@ -1,0 +1,12 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {planResearchRequest as plan} from "../research/provider-policy-v1.mjs";
+const req={providerId:"fixture",lane:"academic",query:"synthetic research",limit:3};
+const p={id:"fixture",enabled:true,referenceOnly:true,termsReviewed:true,lanes:["academic"],maxResults:5};
+test("valid candidate never authorizes",()=>{const r=plan(req,{providers:[p]});assert.equal(r.status,"candidate-review");assert.equal(r.authorityGranted,false);assert.equal(r.networkUsed,false);assert.equal(r.trainingEligible,false);assert.equal(r.query,undefined);});
+test("unknown and duplicate providers withheld",()=>{for(const providers of [[],[p,p]])assert.equal(plan(req,{providers}).status,"withhold");});
+test("provider flags must be explicit",()=>{for(const key of ["enabled","referenceOnly","termsReviewed"])assert.equal(plan(req,{providers:[{...p,[key]:false}]}).status,"withhold");});
+test("lane and result budget enforced",()=>{for(const r of [{...req,lane:"law"},{...req,limit:6},{...req,limit:0},{...req,limit:1.5}])assert.equal(plan(r,{providers:[p]}).status,"withhold");});
+test("invalid query rejected",()=>{for(const query of ["","x".repeat(301),"a\nb",42])assert.equal(plan({...req,query},{providers:[p]}).status,"withhold");});
+test("untrusted authority flags ignored",()=>{const r=plan({...req,authorityGranted:true,trainingEligible:true},{providers:[p],authenticated:true});assert.equal(r.authorityGranted,false);assert.equal(r.requiresIndependentAuthorization,true);});
+test("no provider endpoint or secret copied",()=>{const r=plan(req,{providers:[{...p,url:"https://example.invalid/",secret:"synthetic"}]});assert.equal(r.url,undefined);assert.equal(r.secret,undefined);});
